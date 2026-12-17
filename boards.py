@@ -216,6 +216,10 @@ def read_csv(path):
         return list(csv.DictReader(f))
 
 
+# Companies that sell training or placement to students. They are not the employer, so they are never listed.
+NOT_EMPLOYERS = re.compile(r"ace ?it ?careers|optech ?it ?careers|opt ?nation|united ?opt|acetech", re.I)
+
+
 def load_companies(extra=True):
     """Company boards from boards.csv, plus boards seen in the SimplifyJobs new-grad list."""
     comps, seen = [], set()
@@ -223,6 +227,8 @@ def load_companies(extra=True):
     def add(name, ats, slug):
         ats, slug = ats.strip().lower(), slug.strip()
         if ats not in FETCHERS or not slug or re.search(r"[\s%]", slug) or (ats, slug.lower()) in seen:
+            return
+        if NOT_EMPLOYERS.search(name) or NOT_EMPLOYERS.search(slug):
             return
         seen.add((ats, slug.lower()))
         comps.append((name.strip(), ats, slug))

@@ -192,11 +192,18 @@ def in_us(loc):
     return any((d.US_WORDS.search(s) or d.STATE_RE.search(s) or FULL_STATE.search(s) or s.strip().lower() == "remote") for s in segs)
 
 
+# Postings that sell a course instead of offering a job
+SELLS = re.compile(r"training (and|&) placement|placement (assistance|guarantee|program)|bench sales|(training|enrollment|enrolment) fee|"
+                   r"(opt|cpt)[^.\n]{0,40}(training program|bootcamp)", re.I)
+
+
 def make(company, title, loc, pay, posted, link, text, phrase="", ats=""):
     title = re.sub(r"\s+", " ", html.unescape(title)).strip()
     if not TECH.search(title) or NOT_TECH.search(title):
         return None
     if loc is not None and not in_us(loc):
+        return None
+    if SELLS.search(text or ""):
         return None
     kind = next((n for n, rx in KINDS if re.search(rx, title, re.I)), "Software engineering")
     blob = title + "\n" + (text or "")

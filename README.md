@@ -11,6 +11,8 @@ Every hour, a GitHub Action reads public company job boards and writes one file,
 - Finds the field, languages, tools, state, experience and pay named in each posting.
 - Marks visa wording: citizenship, green card, clearance, export rules and sponsorship.
 
+Companies that sell training or placement to students are left out. If one slips through, please open an issue.
+
 The labels come from fixed word rules. They can be wrong, so always read the posting. Nothing here is legal advice.
 
 ## Run it yourself
