@@ -54,13 +54,14 @@ const hoursLeft = (j: Job, now: number) => {
     return isNaN(t) ? null : 72 - (now - t) / 36e5
 }
 
+const NOT_SORTED = "Not sorted yet"
 const FILTERS: { key: string; label: string; get: (j: Job) => string[] }[] = [
-    { key: "field", label: "Field", get: (j) => [j.k] },
+    { key: "field", label: "Job type", get: (j) => [j.k] },
     { key: "lang", label: "Language", get: (j) => j.l },
     { key: "tool", label: "Technology", get: (j) => j.x },
     { key: "state", label: "State", get: (j) => j.s },
     { key: "work", label: "Work style", get: (j) => j.w },
-    { key: "industry", label: "Industry", get: (j) => [j.i] },
+    { key: "industry", label: "Industry", get: (j) => [j.i || NOT_SORTED] },
     { key: "size", label: "Company size", get: (j) => [j.z] },
     { key: "via", label: "Job portal", get: (j) => [j.f] },
     { key: "visa", label: "Visa wording", get: (j) => visaKeys(j).map((k) => VISA[k] || k) },
@@ -155,19 +156,26 @@ export default function JobBoard({
         })), [all])
 
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    const matched = all.filter((j) => {
+    const fits = (j: Job, skip = "") => {
         if (live && (hoursLeft(j, now) ?? 1) <= 0) return false
         if (onlySaved && !saved.includes(j.u)) return false
         if (level && j.lv !== level) return false
-        for (const f of FILTERS) if (pick[f.key] && !f.get(j).includes(pick[f.key])) return false
+        for (const f of FILTERS) if (f.key !== skip && pick[f.key] && !f.get(j).includes(pick[f.key])) return false
         const text = [j.t, j.c, j.k, j.i, ...j.p, ...j.s, ...j.l, ...j.x].join(" ").toLowerCase()
         return words.every((w) => text.includes(w))
-    })
+    }
+    const matched = all.filter((j) => fits(j))
     const visaPicked = !!pick.visa
     const blocked = matched.filter((j) => j.a.some((k) => BLOCKS.includes(k)))
     const list = hide && !visaPicked && !onlySaved ? matched.filter((j) => !blocked.includes(j)) : matched
-    const active = Object.values(pick).filter(Boolean).length
-    const any = !!(q || level || active || onlySaved)
+    const active = Object.entries(pick).filter(([k, v]) => v && k !== "industry").length
+    const any = !!(q || level || active || pick.industry || onlySaved)
+    const perIndustry: Record<string, number> = {}
+    all.forEach((j) => {
+        if (!fits(j, "industry") || (hide && !visaPicked && !onlySaved && j.a.some((k) => BLOCKS.includes(k)))) return
+        perIndustry[j.i || NOT_SORTED] = (perIndustry[j.i || NOT_SORTED] || 0) + 1
+    })
+    const industries = options.industry.map(([v]) => v).sort((a, b) => Number(a === NOT_SORTED) - Number(b === NOT_SORTED) || a.localeCompare(b))
 
     const reset = () => { setQ(""); setLevel(""); setPick({}); setOnlySaved(false); setShown(pageSize) }
     const toggleSave = (u: string) => {
@@ -199,9 +207,21 @@ export default function JobBoard({
                     ))}
                     <button type="button" className="star" aria-pressed={onlySaved} onClick={() => setOnlySaved(!onlySaved)}>Saved ({saved.length})</button>
                 </div>
+                {!!industries.length && (
+                    <div className="inds" role="group" aria-label="Industry">
+                        <p>Industry of the company <small>Our best guess</small></p>
+                        <div>
+                            <button type="button" aria-pressed={!pick.industry} onClick={() => { setPick({ ...pick, industry: "" }); setShown(pageSize) }}>All industries</button>
+                            {industries.map((v) => (
+                                <button type="button" key={v} aria-pressed={pick.industry === v} className={perIndustry[v] ? "" : "none"}
+                                    onClick={() => { setPick({ ...pick, industry: pick.industry === v ? "" : v }); setShown(pageSize) }}>{v} <small>{perIndustry[v] || 0}</small></button>
+                            ))}
+                        </div>
+                    </div>
+                )}
                 {more && (
                     <div className="grid" id={uid + "f"}>
-                        {FILTERS.map((f) => (
+                        {FILTERS.filter((f) => f.key !== "industry").map((f) => (
                             <label key={f.key}>
                                 <span>{f.label}</span>
                                 <select value={pick[f.key] || ""} onChange={(e) => { setPick({ ...pick, [f.key]: e.target.value }); setShown(pageSize) }}>
@@ -293,6 +313,14 @@ const CSS = `
 .tdj .chips button:hover{border-color:var(--ink)}
 .tdj .chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .tdj .chips .star{margin-left:auto}
+.tdj .inds p{font-size:14px;font-weight:600;margin:0 0 8px}
+.tdj .inds p small{font-size:14px;font-weight:400;margin-left:8px}
+.tdj .inds>div{display:flex;flex-wrap:wrap;gap:6px}
+.tdj .inds button{min-height:38px;padding:0 12px;border:1.5px solid #B9C5E2;border-radius:4px;background:#fff;font-size:15px;white-space:nowrap}
+.tdj .inds button small{font-size:13px;font-weight:600;margin-left:4px}
+.tdj .inds button:hover{border-color:var(--ink)}
+.tdj .inds button.none:not([aria-pressed=true]){color:#5A678F;border-style:dashed}
+.tdj .inds button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .tdj .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding-top:18px;border-top:2px dashed #B9C5E2}
 .tdj .grid select{width:100%;height:46px;border:1.5px solid #B9C5E2;border-radius:4px;background:#fff;padding:0 8px}
 .tdj .hide{display:flex;gap:10px;align-items:flex-start}
@@ -336,7 +364,7 @@ const CSS = `
 .tdj .next:hover{background:var(--ink);color:#fff}
 @container (max-width:900px){.tdj .passes{grid-template-columns:minmax(0,1fr)}.tdj .grid{grid-template-columns:repeat(3,minmax(0,1fr))}.tdj .title{min-height:0}}
 @container (max-width:560px){
-.tdj .desk{padding:18px 16px}.tdj .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tdj .chips .star{margin-left:0}
+.tdj .desk{padding:18px 16px}.tdj .inds{min-width:0}.tdj .inds>div{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:3px 16px 8px}.tdj .inds button{flex:none;min-height:42px}.tdj .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tdj .chips .star{margin-left:0}
 .tdj .row1{flex-direction:column;align-items:stretch}.tdj .search input{font-size:17px}
 .tdj .pass{flex-direction:column}.tdj .top{border-radius:8px 8px 0 0}
 .tdj .stub{width:auto;border-left:0;border-top:3px dotted #AAB8DC;flex-direction:row;align-items:center;padding:16px 20px}
