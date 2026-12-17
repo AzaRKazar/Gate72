@@ -13,12 +13,9 @@ from pathlib import Path
 import boards as d
 
 HERE = Path(__file__).resolve().parent
-
-
-
 HOURS = 72
 
-# Title rules for the public site. Wider than the personal search: tech roles in any industry, plus internships.
+# Title rules: tech roles in any industry, plus internships.
 TECH = re.compile(r"software|developer|programmer|\bswe\b|\bsdet\b|\bsre\b|full[- ]?stack|front-?end|back-?end|\bapi engineer|"
                   r"android|\bios\b|mobile engineer|web engineer|data (engineer|scien|analy|platform|infra)|data \w+ engineer|analytics engineer|"
                   r"(business|product|systems?|security|bi|reporting|operations|quantitative|programmer) analyst|business intelligence|"
@@ -36,7 +33,7 @@ NOT_TECH = re.compile(r"\bstaff\b(?<!technical staff)|principal|manager|director
                       r"technician|mechanical|civil|structural|construction|nuclear|chemical|manufactur|propulsion|thermal|geotechnical|"
                       r"supply chain|supplier|inventory|facility|facilities|physical security|protective|security officer|security guard|"
                       r"intelligence analyst|policy|partnership|exam developer|business development|curriculum|teamcenter|"
-                      r"system safety|electrical safety|\bplant\b|working student|avionics|\bL[6-9]\b|\biv\b|fellow", re.I)
+                      r"evaluator|musicolog|system safety|electrical safety|\bplant\b|working student|avionics|\bL[6-9]\b|\biv\b|fellow", re.I)
 KINDS = [  # the first match wins, so the more specific kinds come first
     ("Security", r"security|cyber|detection|threat|vulnerability|penetration"),
     ("QA and testing", r"\bqa\b|quality assurance|test|sdet"),
@@ -180,11 +177,19 @@ def top_pay(pay):
     return max(n) if n and "CA$" not in pay else None
 
 
+FULL_STATE = re.compile(r",\s*(%s)\b" % "|".join(NAMES), re.I)
+NOT_US = re.compile(r"\bindia\b|bengaluru|bangalore|hyderabad|mumbai|\bpune\b|chennai|noida|gurgaon|gurugram|canada|toronto|vancouver, (bc|british)|montreal|"
+                    r"\buk\b|united kingdom|london|ireland|dublin, ie|germany|france|poland|israel|singapore|australia|japan|mexico|brazil|"
+                    r"philippines|montréal|(?-i:, [A-Z]{2}, (?!US\b)[A-Z]{2}$)", re.I)
+SAYS_US = re.compile(r"\b(US|USA|U\.S\.)(\b|$)")
+
+
 def in_us(loc):
     if re.search(r",\s*DE\b", loc) and not re.search(r"wilmington|newark|dover|delaware", loc, re.I):
         loc = re.sub(r"[^;|]*,\s*DE\b[^;|]*", "", loc)
     segs = [s for s in re.split(r"\s*(?:;|\||\s/\s)\s*", loc) if s.strip()]
-    return any((d.US_WORDS.search(s) or d.STATE_RE.search(s) or s.strip().lower() == "remote") for s in segs)
+    segs = [s for s in segs if SAYS_US.search(s) or "united states" in s.lower() or not NOT_US.search(s)]
+    return any((d.US_WORDS.search(s) or d.STATE_RE.search(s) or FULL_STATE.search(s) or s.strip().lower() == "remote") for s in segs)
 
 
 def make(company, title, loc, pay, posted, link, text, phrase="", ats=""):

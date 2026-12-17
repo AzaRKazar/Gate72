@@ -168,6 +168,8 @@ def fetch_smartrecruiters(slug):
         items = d.get("content", [])
         for j in items:
             l = j.get("location") or {}
+            if (l.get("country") or "us").lower() != "us":  # two-letter codes such as IN are also US states
+                continue
             loc = ", ".join(p for p in [l.get("city"), l.get("region"), (l.get("country") or "").upper()] if p)
             if l.get("remote"):
                 loc += " (Remote)"
