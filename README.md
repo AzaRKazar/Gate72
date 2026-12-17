@@ -14,7 +14,8 @@ This site shows only new jobs and puts the visa wording on the front of each one
 
 ## What you can do on it
 
-- **Search and filter** by field, language, tools, state, industry, experience, pay, company size and visa wording.
+- **Pick an industry:** healthcare, manufacturing, logistics, energy, finance, games, government and more.
+- **Search and filter** by job type, language, tools, state, experience, pay, company size and visa wording.
 - **Read the stamp** on each job: citizens only, citizen or green card, clearance, export rules, may not sponsor, mentions sponsorship, no limit found, or not checked yet.
 - **See the time left.** Each job stays for 72 hours after it was posted.
 - **Open the company's own posting.** No middle site.
@@ -44,7 +45,8 @@ There is no server and no database.
 | `build_jobs.py` | Rules for titles, places, skills and visa wording |
 | `boards.py` | Readers for each type of job board |
 | `boards.csv` | The company boards to read |
-| `companies.csv` | Industry and size of each company, set by hand as estimates |
+| `companies.csv` | Industry and size of about 1,700 companies. These are estimates |
+| `industry.py` | Reads the industry from a company's name when `companies.csv` doesn't have it |
 | `.github/workflows/jobs.yml` | The hourly job |
 | `site/` | The website's code components |
 
@@ -79,13 +81,14 @@ It writes `jobs.json` in the same folder.
 ## Please know
 
 - The labels can be wrong. Always read the posting before you decide.
+- Industries are a best guess. Some companies are still "Not sorted yet".
 - "No limit found" does not mean the company sponsors visas.
 - Nothing here is legal advice. Ask your international student office about your own case.
 - The site is not connected to the companies listed.
 
 ## Help make it better
 
-[Open an issue](https://github.com/AzaRKazar/three-day-jobs/issues) if you find a wrong label, a missing company, or a company that sells training or placement to students. Those sellers are left out on purpose.
+[Open an issue](https://github.com/AzaRKazar/three-day-jobs/issues) if you find a wrong label or industry, a missing company, or a company that sells training or placement to students. Those sellers are left out on purpose.
 
 ## Thanks
 

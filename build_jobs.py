@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import boards as d
+from industry import from_name
 
 HERE = Path(__file__).resolve().parent
 HOURS = 72
@@ -165,7 +166,7 @@ def portal_of(link):
 
 
 def company_info():
-    """Industry and size, filled in by hand in companies.csv. Blank means not known."""
+    """Industry and size, labelled in companies.csv. Blank means not known."""
     return {d.norm(x["Company"]): (x["Industry"], x["Size"]) for x in d.read_csv(HERE / "companies.csv")}
 
 
@@ -209,6 +210,7 @@ def make(company, title, loc, pay, posted, link, text, phrase="", ats=""):
     blob = title + "\n" + (text or "")
     own = d.norm(company)
     ind, size = INFO.get(own, ("", ""))
+    ind = ind or from_name(company)
     lv, yrs = level(title, text)
     return dict(c=company.strip(), t=title, p=places(loc or ""), pay="" if pay == "Not listed" else (pay or ""),
                 at=posted.strftime("%Y-%m-%dT%H:%MZ") if posted else "", u=link, k=kind, lv=lv, y=yrs,
