@@ -1,0 +1,19 @@
+import csv, json, collections as C, time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import workday as w, build_jobs as b
+want = lambda t: bool(b.TECH.search(t) and not b.NOT_TECH.search(t))
+sites = [(r["Company"], r["Site"]) for r in csv.DictReader(open("workday.csv", encoding="utf-8"))]
+t0 = time.time(); res, err, per = [], C.Counter(), {}
+with ThreadPoolExecutor(max_workers=24) as ex:
+    f = {ex.submit(w.fetch, s, want): (n, s) for n, s in sites}
+    for x in as_completed(f):
+        n, s = f[x]
+        try:
+            rows = x.result()
+        except Exception as e:
+            err[f"{type(e).__name__} {getattr(e, 'code', '')}"] += 1; per[s] = f"{type(e).__name__} {getattr(e, 'code', '')}"; continue
+        per[s] = len(rows)
+        for j in rows:
+            res.append(dict(j, posted=j["posted"].isoformat(), company=n, site=s, desc=j["desc"][:6000]))
+print(len(sites), "sites", len(res), "jobs", err, round(time.time() - t0), "s")
+json.dump(dict(per=per, err=err, secs=time.time() - t0, jobs=res), open("out.json", "w"), ensure_ascii=False)
