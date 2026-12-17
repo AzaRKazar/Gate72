@@ -11,7 +11,7 @@ with ThreadPoolExecutor(max_workers=24) as ex:
         try:
             rows = x.result()
         except Exception as e:
-            err[f"{type(e).__name__} {getattr(e, 'code', '')}"] += 1; per[s] = f"{type(e).__name__} {getattr(e, 'code', '')}"; continue
+            why = str(e) if isinstance(e, PermissionError) else f"{type(e).__name__} {getattr(e, 'code', '')}"; err[why] += 1; per[s] = why; continue
         per[s] = len(rows)
         for j in rows:
             res.append(dict(j, posted=j["posted"].isoformat(), company=n, site=s, desc=j["desc"][:6000]))

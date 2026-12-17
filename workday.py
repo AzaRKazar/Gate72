@@ -16,8 +16,9 @@ PAGE, MAX_PAGES, MAX_DETAILS = 20, 8, 40
 TAGS = re.compile(r"<[^>]+>")
 
 
-def call(url, body=None, timeout=20):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", "Content-Type": "application/json"},
+def call(url, body=None, timeout=20, accept="application/json"):
+    kind = {"Content-Type": "application/json"} if body is not None else {}
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept, **kind},
                                  data=json.dumps(body).encode() if body is not None else None)
     for attempt in (0, 1):
         try:
@@ -29,13 +30,18 @@ def call(url, body=None, timeout=20):
             time.sleep(2)
 
 
-def allowed(host, path):
+def check_rules(host, site):
+    """Raises PermissionError when the site asks crawlers to stay out, or when its rules can't be read."""
     rp = urllib.robotparser.RobotFileParser()
     try:
-        rp.parse(call(host + "/robots.txt").splitlines())
+        text = call(host + "/robots.txt", accept="text/plain, */*")
     except Exception as e:  # noqa: BLE001
-        return getattr(e, "code", 0) == 404
-    return rp.can_fetch("*", host + path)
+        if getattr(e, "code", 0) == 404:  # no rules at all
+            return
+        raise PermissionError(f"rules not readable: {type(e).__name__} {getattr(e, 'code', '')}") from e
+    rp.parse(text.lower().splitlines())  # site names are matched without regard to capitals
+    if not rp.can_fetch("*", f"{host}/{site}/".lower()):
+        raise PermissionError("asks crawlers to stay out")
 
 
 def days_ago(said):
@@ -57,8 +63,7 @@ def fetch(slug, want, days=3):
     """Jobs posted in the last few days whose title passes `want`."""
     tenant, server, site = slug.split("|")
     host = f"https://{tenant}.{server}.myworkdayjobs.com"
-    if not allowed(host, f"/{site}/"):
-        raise PermissionError("robots.txt")
+    check_rules(host, site)
     api, now = f"{host}/wday/cxs/{tenant}/{site}", datetime.now(timezone.utc)
     picked, seen = [], set()
     for page in range(MAX_PAGES):
