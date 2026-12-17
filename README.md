@@ -30,6 +30,6 @@ python build_jobs.py
 | `boards.csv` | Company boards to read |
 | `companies.csv` | Industry and size of each company, set by hand as estimates |
 
-More company boards come from the [SimplifyJobs new-grad list](https://github.com/SimplifyJobs/New-Grad-Positions).
+Many company boards were found through public lists by [SimplifyJobs](https://github.com/SimplifyJobs/New-Grad-Positions), [vanshb03](https://github.com/vanshb03/New-Grad-2027) and [speedyapply](https://github.com/speedyapply/2027-SWE-College-Jobs).
 
 Made by [Mohamed Azarudeen Allabaksh](https://azarkazar.github.io/mohamed-azar-portfolio/).

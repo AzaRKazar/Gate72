@@ -234,7 +234,7 @@ def live():
     now = datetime.now(timezone.utc)
     cutoff, jobs, errors = now - timedelta(hours=HOURS), [], 0
     comps = d.load_companies(True)
-    with ThreadPoolExecutor(max_workers=12) as ex:
+    with ThreadPoolExecutor(max_workers=20) as ex:
         futs = {ex.submit(d.FETCHERS[a], s): (n, a) for n, a, s in comps}
         for f in as_completed(futs):
             try:
@@ -248,6 +248,7 @@ def live():
                              j["link"], j.get("desc", ""), ats=futs[f][1])
                     if r:
                         jobs.append(r)
+    print(f"{errors} boards closed or not answering")
     if errors > len(comps) / 2:
         sys.exit(f"{errors} of {len(comps)} boards failed; keeping the previous jobs.json")
     return merge(jobs), now, len(comps), False

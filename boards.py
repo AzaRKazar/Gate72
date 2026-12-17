@@ -33,7 +33,7 @@ def get_json(url, timeout=25, retries=2):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.loads(r.read().decode("utf-8", "replace"))
         except Exception as e:  # noqa: BLE001
-            if attempt == retries:
+            if attempt == retries or getattr(e, "code", 0) in (401, 403, 404, 410):  # closed board: no retry
                 raise
             time.sleep(1.5 * (attempt + 1))
 
