@@ -6,28 +6,66 @@ Sites whose robots.txt asks crawlers to stay out are skipped.
 import html
 import json
 import re
+import threading
 import time
 import urllib.request
 import urllib.robotparser
 from datetime import datetime, timedelta, timezone
 
 UA = "Mozilla/5.0 (Three Day Jobs; free student job list; github.com/AzaRKazar/three-day-jobs)"
-PAGE, MAX_PAGES, MAX_DETAILS = 20, 8, 40
+PAGE, MAX_PAGES, MAX_DETAILS = 20, 5, 25
 TAGS = re.compile(r"<[^>]+>")
+
+
+class Busy(Exception):
+    """Workday asked us to slow down too many times, so this run stops."""
+
+
+class Pace:
+    """One shared speed limit. When Workday says "too many requests", everyone waits and the speed is halved."""
+
+    def __init__(self, per_second=1.5, stop_after=6):
+        self.gap, self.next, self.lock = 1 / per_second, 0.0, threading.Lock()
+        self.sent, self.warnings, self.stop_after, self.log = 0, 0, stop_after, []
+        self.start = time.time()
+
+    def wait(self):
+        with self.lock:
+            if self.warnings >= self.stop_after:
+                raise Busy("stopped: Workday asked us to slow down")
+            at = max(time.time(), self.next)
+            self.next, self.sent = at + self.gap, self.sent + 1
+        time.sleep(max(0, at - time.time()))
+
+    def slow_down(self, seconds):
+        with self.lock:
+            if time.time() + 5 < self.next - self.gap:  # already waiting because of an earlier warning
+                return
+            self.warnings += 1
+            self.gap = min(self.gap * 2, 8)
+            self.next = time.time() + seconds
+            self.log.append((round(time.time() - self.start), self.sent, seconds, round(self.gap, 2)))
+
+
+PACE = Pace()
 
 
 def call(url, body=None, timeout=20, accept="application/json"):
     kind = {"Content-Type": "application/json"} if body is not None else {}
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept, **kind},
                                  data=json.dumps(body).encode() if body is not None else None)
-    for attempt in (0, 1):
+    for attempt in range(4):
+        PACE.wait()
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read().decode("utf-8", "replace")
         except Exception as e:  # noqa: BLE001
-            if attempt or getattr(e, "code", 0) in (400, 401, 403, 404, 410, 422):
+            code = getattr(e, "code", 0)
+            if attempt == 3 or code in (400, 401, 403, 404, 410, 422):
                 raise
-            time.sleep(2)
+            if code == 429:
+                said = (e.headers.get("Retry-After") or "") if e.headers else ""
+                PACE.slow_down(min(int(said), 300) if said.isdigit() else 60)
 
 
 def check_rules(host, site):
@@ -35,6 +73,8 @@ def check_rules(host, site):
     rp = urllib.robotparser.RobotFileParser()
     try:
         text = call(host + "/robots.txt", accept="text/plain, */*")
+    except Busy:
+        raise
     except Exception as e:  # noqa: BLE001
         if getattr(e, "code", 0) == 404:  # no rules at all
             return
@@ -80,6 +120,8 @@ def fetch(slug, want, days=3):
     for r in picked[:MAX_DETAILS]:
         try:
             info = json.loads(call(api + r["externalPath"])).get("jobPostingInfo") or {}
+        except Busy:
+            raise
         except Exception:  # noqa: BLE001  one closed job must not stop the rest
             continue
         noon = (now - timedelta(days=days_ago(r.get("postedOn")))).replace(hour=12, minute=0, second=0, microsecond=0)
