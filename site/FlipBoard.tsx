@@ -37,7 +37,9 @@ function choose(jobs: any[], now: number): Row[] {
         const c = tidy(j.c)
         if (c.length > W.c || !title || !place) continue
         used.add(j.c)
-        const row = { c, t: cut(title, W.t), p: cut(place, W.p), h: Math.max(1, Math.floor(72 - left)) + "H", u: j.u, label: `${j.t} at ${j.c}, posted ${Math.max(1, Math.floor(72 - left))} hours ago` }
+        const d = new Date(now), hrs = Math.max(1, Math.floor(72 - left))
+        const days = /T00:00Z$/.test(j.at) ? Math.max(0, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.parse(j.at)) / 864e5)) : null
+        const row = { c, t: cut(title, W.t), p: cut(place, W.p), h: days === null ? hrs + "H" : days ? days + "D" : "NEW", u: j.u, label: `${j.t} at ${j.c}, posted ${days === null ? hrs + " hours ago" : days ? days + (days > 1 ? " days ago" : " day ago") : "today"}` }
         const early = j.lv === "early" || j.lv === "intern"
         ;(early && title.length <= W.t && place.length <= W.p ? fit : rest).push(row)
     }

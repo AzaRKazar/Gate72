@@ -49,6 +49,12 @@ const levelText = (j: Job) =>
         : j.y === 0 ? "None asked" : j.y ? `${j.y}+ ${j.y === 1 ? "year" : "years"}`
         : j.lv === "early" ? "New graduate" : j.lv === "mid" ? "Senior role" : "Not stated"
 
+/* Some companies give only the day, which we store as midnight. Those cards count days, not hours. */
+const daysOld = (at: string, now: number) => {
+    if (!/T00:00Z$/.test(at || "")) return null
+    const d = new Date(now)
+    return Math.max(0, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.parse(at)) / 864e5))
+}
 const hoursLeft = (j: Job, now: number) => {
     const t = Date.parse(j.at)
     return isNaN(t) ? null : 72 - (now - t) / 36e5
@@ -255,7 +261,7 @@ export default function JobBoard({
 
             <div className="passes" ref={box}>
                 {list.slice(0, shown).map((j) => {
-                    const h = hoursLeft(j, now)
+                    const h = hoursLeft(j, now), days = daysOld(j.at, now)
                     const on = saved.includes(j.u)
                     const v = visaKeys(j)
                     const place = j.p.length ? j.p[0] + (j.p.length > 1 ? ` and ${j.p.length - 1} more` : "") : "See posting"
@@ -276,7 +282,7 @@ export default function JobBoard({
                             <div className="stub">
                                 <div className="left">
                                     {h === null ? <><b className="small">No date</b><span>on the posting</span></>
-                                        : h > 0 ? <><b>{Math.max(1, Math.floor(72 - h))}h</b><span>since it was posted</span></>
+                                        : h > 0 ? days !== null ? <><b>{days ? `${days}d` : "New"}</b><span>{days ? "since it was posted" : "posted today"}</span></> : <><b>{Math.max(1, Math.floor(72 - h))}h</b><span>since it was posted</span></>
                                         : <><b className="small">Over</b><span>3 days old</span></>}
                                     <i aria-hidden="true"><em style={{ width: `${h === null ? 0 : Math.min(100, Math.max(0, (h / 72) * 100))}%` }} /></i>
                                     {h !== null && h > 0 && <span className="go">Leaves in {Math.max(1, Math.ceil(h))}h</span>}
