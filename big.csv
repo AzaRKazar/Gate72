@@ -1,7 +1,5 @@
 Company,System,Site
 Amazon,Amazon,amazon.jobs
-Microsoft,PCSX,apply.careers.microsoft.com|microsoft.com
-Qualcomm,PCSX,qualcomm.eightfold.ai|qualcomm.com
 John Deere,PCSX,johndeere.eightfold.ai|johndeere.com
 ACI Worldwide,Oracle,ebwg.fa.us2.oraclecloud.com|CX
 ADT,Oracle,fa-erqb-saasfaprod1.fa.ocs.oraclecloud.com|CX_1
@@ -59,7 +57,6 @@ Hormel Foods,Oracle,ekkh.fa.us2.oraclecloud.com|CX_2002
 Howmet Aerospace,Oracle,fa-exty-saasfaprod1.fa.ocs.oraclecloud.com|CX_1
 Hunt Oil Company,Oracle,fa-eqcd-saasfaprod1.fa.ocs.oraclecloud.com|CX_1
 Intertek,Oracle,hcog.fa.em2.oraclecloud.com|CX_1
-JPMorgan Chase,Oracle,jpmc.fa.oraclecloud.com|CX_1001
 Kent,Oracle,fa-emqh-saasfaprod1.fa.ocs.oraclecloud.com|CX_1001
 Kulicke & Soffa,Oracle,etyy.fa.ap2.oraclecloud.com|CX_1
 Lazard,Oracle,icbpjb.fa.ocs.oraclecloud.com|LazardProfessionalCareers
@@ -119,3 +116,4 @@ Zensar,Oracle,fa-etvl-saasfaprod1.fa.ocs.oraclecloud.com|CX_1
 Boston Scientific,PCSX,bostonscientific.eightfold.ai|bostonscientific.com
 Eaton,PCSX,eaton.eightfold.ai|eaton.com
 PayPal,PCSX,paypal.eightfold.ai|paypal.com
+Google,Google,google.com

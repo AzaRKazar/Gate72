@@ -262,7 +262,7 @@ def big_jobs(site, cutoff, old):
     out = []
     for j in big.fetch(company, system, where, want, cutoff, old):
         r = make(company, j["title"], j["location"], j["pay"], j["posted"], j["link"], j["desc"],
-                 via=big.portal(company, system), account=company in big.NEEDS_ACCOUNT)
+                 via=big.portal(company, system), account=1 if company in big.NEEDS_ACCOUNT else 2)
         if not r:
             continue
         if not j["desc"] and j["link"] in old:  # keep what we learned when we read the posting
@@ -270,6 +270,11 @@ def big_jobs(site, cutoff, old):
             r.update({k: o.get(k, r[k]) for k in ("lv", "y", "at")}, a=o.get("a", []), l=o.get("l", []), x=o.get("x", []), read=True, full=True)
         if r["at"] >= cutoff.strftime("%Y-%m-%dT%H:%MZ"):
             out.append(dict(r, g=True))  # g: from a large company's own site
+    if system == "google":  # its page shows only the newest, so keep what earlier runs found
+        have, since = {r["u"] for r in out}, cutoff.strftime("%Y-%m-%dT%H:%MZ")
+        for o in old.values():
+            if o["c"] == company and o["u"] not in have and o["at"] >= since:
+                out.append({**dict(p=[], a=[], l=[], x=[], s=[], w=[], y=None, m=None, pay="", i="", z="", read=True), **json.loads(json.dumps(o))})
     return out
 
 

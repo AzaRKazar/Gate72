@@ -16,9 +16,9 @@ from pathlib import Path
 from boards import UA, parse_dt, strip_html
 
 LIST = Path(__file__).resolve().parent / "big.csv"
-NEEDS_ACCOUNT = {"Amazon"}  # you have to sign in on their own site to apply
+NEEDS_ACCOUNT = {"Amazon", "Google"}  # you have to sign in to apply; the other large sites may ask for it too
 MAX_PAGES, MAX_DETAILS = 25, 40
-LONGEST = 240  # seconds spent opening postings at one company; the rest wait for the next run
+LONGEST = 100  # seconds spent opening postings at one company; the rest wait for the next run
 ONE_DAY = timedelta(days=1)
 
 
@@ -42,7 +42,7 @@ class Pace:
 
 
 PACES = {"oracle": Pace(0.34)}  # every Oracle site sits on the same service, so they share one limit
-SLOW = {"apply.careers.microsoft.com": 10.0, "qualcomm.eightfold.ai": 10.0}  # these asked for a slower pace, in seconds
+SLOW = {"www.google.com": 3.0}  # seconds between requests where one a second is too quick
 LOCK = threading.Lock()
 
 
@@ -110,7 +110,7 @@ def rules_allow(url):
         raise Refused(f"rules not readable: {type(e).__name__} {getattr(e, 'code', '')}") from e
     if re.match(r"\s*(<!doctype|<html)", text, re.I):
         raise Refused("rules not readable: a web page came back")
-    if not allowed(text, p.path or "/"):
+    if not allowed(text, (p.path or "/") + ("?" + p.query if p.query else "")):
         raise Refused("asks crawlers to stay out")
 
 
@@ -248,7 +248,37 @@ def oracle(site, want, cutoff, known):
     return out
 
 
-READERS = {"amazon": amazon, "pcsx": pcsx, "oracle": oracle}
+# ---- Google ----------------------------------------------------------------
+GOOGLE_SEARCHES = ('"software engineer"', "engineer", "data", "machine learning", "intern")
+
+
+def google(_, want, cutoff, known):
+    """The newest 20 jobs of a few searches. Google's rules allow only the first page of results,
+    so build_jobs.py also keeps the ones found in earlier runs until they are 72 hours old."""
+    base, out, seen = "https://www.google.com/about/careers/applications/jobs/results/", [], set()
+    for q in GOOGLE_SEARCHES:
+        url = base + "?" + urllib.parse.urlencode(dict(location="United States", q=q, sort_by="date"), quote_via=urllib.parse.quote)
+        if q == GOOGLE_SEARCHES[0]:
+            rules_allow(url)
+        page = get(url, accept="text/html", timeout=40)
+        blocks = re.findall(r"AF_initDataCallback\(\{key: 'ds:\d+'.*?data:(.*?), sideChannel: \{\}\}\);", page, re.S)
+        data = json.loads(max(blocks, key=len)) if blocks else []
+        rows = data[0] if data and isinstance(data[0], list) else []
+        if not rows:
+            raise ValueError("no jobs found on the page")
+        for j in rows:
+            t = datetime.fromtimestamp(j[12][0], tz=timezone.utc)
+            here = [x[0] for x in j[9] or [] if x and x[-1] == "US"]
+            if j[0] in seen or t < cutoff or not here or not want(j[1] or ""):
+                continue
+            seen.add(j[0])
+            slug = re.sub(r"[^a-z0-9]+", "-", j[1].lower()).strip("-")
+            text = "\n".join(strip_html(j[i][1]) for i in (10, 3, 4, 19, 18) if i < len(j) and isinstance(j[i], list) and len(j[i]) > 1 and isinstance(j[i][1], str))
+            out.append(dict(title=j[1], location=" / ".join(here), posted=t, link=f"{base}{j[0]}-{slug}", pay="", desc=text))
+    return out
+
+
+READERS = {"amazon": amazon, "pcsx": pcsx, "oracle": oracle, "google": google}
 
 
 def load():
