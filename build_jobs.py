@@ -1,4 +1,4 @@
-"""Builds jobs.json for Three Day Jobs: US tech jobs posted in the last 72 hours.
+"""Builds jobs.json for Gate 72: US tech jobs posted in the last 72 hours.
 
 Company job boards only. Labels come from fixed word rules, so they can be wrong.
 """
@@ -6,10 +6,12 @@ import html
 import json
 import re
 import sys
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import big
 import boards as d
 from industry import from_name
 
@@ -33,7 +35,7 @@ NOT_TECH = re.compile(r"\bstaff\b(?<!technical staff)|principal|manager|director
                       r"recruit|talent|counsel|legal|account (exec|manager)|marketing|payroll|accountant|financial analyst|finance analyst|"
                       r"technician|mechanical|civil|structural|construction|nuclear|chemical|manufactur|propulsion|thermal|geotechnical|"
                       r"supply chain|supplier|inventory|facility|facilities|physical security|protective|security officer|security guard|"
-                      r"intelligence analyst|policy|partnership|exam developer|business development|curriculum|teamcenter|"
+                      r"(?<!business )intelligence analyst|policy|partnership|exam developer|business development|curriculum|teamcenter|"
                       r"evaluator|musicolog|system safety|electrical safety|\bplant\b|working student|avionics|\bL[6-9]\b|\biv\b|fellow", re.I)
 KINDS = [  # the first match wins, so the more specific kinds come first
     ("Security", r"security|cyber|detection|threat|vulnerability|penetration"),
@@ -198,7 +200,7 @@ SELLS = re.compile(r"training (and|&) placement|placement (assistance|guarantee|
                    r"(opt|cpt)[^.\n]{0,40}(training program|bootcamp)", re.I)
 
 
-def make(company, title, loc, pay, posted, link, text, phrase="", ats=""):
+def make(company, title, loc, pay, posted, link, text, phrase="", ats="", via="", account=False):
     title = re.sub(r"\s+", " ", html.unescape(title)).strip()
     if not TECH.search(title) or NOT_TECH.search(title):
         return None
@@ -216,7 +218,7 @@ def make(company, title, loc, pay, posted, link, text, phrase="", ats=""):
                 at=posted.strftime("%Y-%m-%dT%H:%MZ") if posted else "", u=link, k=kind, lv=lv, y=yrs,
                 a=labels((text or "") + "\n" + phrase), read=bool(text) or bool(phrase),
                 l=[k for k, rx in LANGS.items() if rx.search(blob)], x=[k for k, rx in TOOLS.items() if rx.search(blob) and d.norm(k) != own],
-                s=states(loc), w=workstyle(loc, title), f=portal(ats) or portal_of(link), i=ind, z=size, m=top_pay(pay), full=bool(text))
+                s=states(loc), w=workstyle(loc, title), f=via or portal(ats) or portal_of(link), i=ind, z=size, m=top_pay(pay), full=bool(text), n=account)
 
 
 def merge(jobs):
@@ -239,11 +241,45 @@ def merge(jobs):
     return sorted(seen.values(), key=lambda j: j["at"], reverse=True)
 
 
+PREVIOUS = "https://raw.githubusercontent.com/AzaRKazar/three-day-jobs/data/jobs.json"
+
+
+def already_read():
+    """Jobs from the last run whose posting was read, by link. Their pages are not opened again."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(PREVIOUS, headers=d.UA), timeout=30) as r:
+            return {j["u"]: j for j in json.load(r)["jobs"] if j.get("full") and j.get("g")}
+    except Exception:  # noqa: BLE001  no earlier list: read everything
+        return {}
+
+
+def want(title):
+    return bool(TECH.search(title) and not NOT_TECH.search(title))
+
+
+def big_jobs(site, cutoff, old):
+    company, system, where = site
+    out = []
+    for j in big.fetch(company, system, where, want, cutoff, old):
+        r = make(company, j["title"], j["location"], j["pay"], j["posted"], j["link"], j["desc"],
+                 via=big.portal(company, system), account=company in big.NEEDS_ACCOUNT)
+        if not r:
+            continue
+        if not j["desc"] and j["link"] in old:  # keep what we learned when we read the posting
+            o = old[j["link"]]
+            r.update({k: o.get(k, r[k]) for k in ("lv", "y", "at")}, a=o.get("a", []), l=o.get("l", []), x=o.get("x", []), read=True, full=True)
+        if r["at"] >= cutoff.strftime("%Y-%m-%dT%H:%MZ"):
+            out.append(dict(r, g=True))  # g: from a large company's own site
+    return out
+
+
 def live():
     now = datetime.now(timezone.utc)
     cutoff, jobs, errors = now - timedelta(hours=HOURS), [], 0
     comps = d.load_companies(True)
-    with ThreadPoolExecutor(max_workers=20) as ex:
+    sites, old, refused = big.load(), already_read(), []
+    with ThreadPoolExecutor(max_workers=20) as ex, ThreadPoolExecutor(max_workers=10) as ex2:
+        more = {ex2.submit(big_jobs, s, cutoff, old): s for s in sites}
         futs = {ex.submit(d.FETCHERS[a], s): (n, a) for n, a, s in comps}
         for f in as_completed(futs):
             try:
@@ -257,10 +293,16 @@ def live():
                              j["link"], j.get("desc", ""), ats=futs[f][1])
                     if r:
                         jobs.append(r)
+        for f in as_completed(more):
+            try:
+                jobs += f.result()
+            except Exception as e:  # noqa: BLE001
+                refused.append(f"{more[f][0]}: {type(e).__name__} {e}"[:120])
     print(f"{errors} boards closed or not answering")
+    print(f"{len(refused)} of {len(sites)} large career sites left out", *sorted(refused), sep="\n  ")
     if errors > len(comps) / 2:
         sys.exit(f"{errors} of {len(comps)} boards failed; keeping the previous jobs.json")
-    return merge(jobs), now, len(comps), False
+    return merge(jobs), now, len(comps) + len(sites) - len(refused), False
 
 
 def small(j):
