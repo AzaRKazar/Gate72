@@ -2,9 +2,9 @@
 
 **US tech jobs posted in the last 72 hours, for international students.** Free, with no login and no ads.
 
-### [Open the website](https://creative-assistant-670139.framer.app)
+### [Open the website](https://gate72.framer.website)
 
-[![The Gate 72 home page: the headline "Catch the job before it leaves" above an airport departures board of jobs](docs/home.png)](https://creative-assistant-670139.framer.app)
+[![The Gate 72 home page: the headline "New tech jobs. Visa rules first." above an airport departures board of jobs](docs/home.png)](https://gate72.framer.website)
 
 ## Why it exists
 
