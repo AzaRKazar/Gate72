@@ -12,18 +12,19 @@ const SAMPLE: any[] = [] // the few saved example jobs are left out of this copy
 
 type Job = {
     t: string; c: string; u: string; i: string; k: string; lv: string; y: number | null
-    f: string; z: string; m: number | null; at: string; pay: string; read: boolean; n: boolean
+    f: string; z: string; m: number | null; at: string; pay: string; read: boolean; n: number
     p: string[]; s: string[]; w: string[]; a: string[]; l: string[]; x: string[]
 }
 
 const clean = (j: any): Job => ({
     t: j.t || "", c: j.c || "", u: j.u || "", i: j.i || "", k: j.k || "", lv: j.lv || "unknown",
-    n: !!j.n, y: typeof j.y === "number" ? j.y : null, f: j.f || "", z: (j.z || "").split(" (")[0],
+    n: Number(j.n) || 0, y: typeof j.y === "number" ? j.y : null, f: j.f || "", z: (j.z || "").split(" (")[0],
     m: j.m || null, at: j.at || "", pay: j.pay || "", read: !!j.read,
     p: j.p || [], s: j.s || [], w: (j.w || []).filter((x: string) => x !== "Not stated"),
     a: j.a || [], l: j.l || [], x: j.x || [],
 })
 const SAMPLE_JOBS = SAMPLE.map(clean)
+const ACCT = ["", "Needs an account", "May need an account"]
 
 const VISA: Record<string, string> = {
     citizen: "US citizens only",
@@ -85,7 +86,7 @@ const FILTERS: { key: string; label: string; get: (j: Job) => string[] }[] = [
     { key: "work", label: "Work style", get: (j) => j.w },
     { key: "industry", label: "Industry", get: (j) => [j.i || NOT_SORTED] },
     { key: "size", label: "Company size", get: (j) => [j.z] },
-    { key: "acct", label: "To apply", get: (j) => [j.n ? "Needs an account" : "Not marked"] },
+    { key: "acct", label: "To apply", get: (j) => [ACCT[j.n] || "Not marked"] },
     { key: "via", label: "Job portal", get: (j) => [j.f] },
     { key: "visa", label: "Visa wording", get: (j) => visaKeys(j).map((k) => VISA[k] || k) },
     { key: "pay", label: "Top pay", get: (j) => [100, 125, 150, 200].filter((n) => (j.m || 0) >= n).map((n) => `$${n}K or more`) },
@@ -118,6 +119,7 @@ export default function JobBoard({
     const [shown, setShown] = React.useState(pageSize)
     const [saved, setSaved] = React.useState<string[]>([])
     const [onlySaved, setOnlySaved] = React.useState(false)
+    const [onlyAcct, setOnlyAcct] = React.useState(false)
     const uid = React.useId()
 
     React.useEffect(() => {
@@ -143,7 +145,7 @@ export default function JobBoard({
 
     // "See matching jobs" on the pass maker sets the filters here
     React.useEffect(() => {
-        const on = (e: any) => { setQ(""); setOnlySaved(false); setLevel(e.detail.level); setPick({ field: e.detail.field }); setShown(pageSize) }
+        const on = (e: any) => { setQ(""); setOnlySaved(false); setOnlyAcct(false); setLevel(e.detail.level); setPick({ field: e.detail.field }); setShown(pageSize) }
         window.addEventListener("tdj-find", on)
         return () => window.removeEventListener("tdj-find", on)
     }, [pageSize])
@@ -181,17 +183,19 @@ export default function JobBoard({
     const fits = (j: Job, skip = "") => {
         if (live && (hoursLeft(j, now) ?? 1) <= 0) return false
         if (onlySaved && !saved.includes(j.u)) return false
+        if (onlyAcct && !j.n) return false
         if (level && j.lv !== level) return false
         for (const f of FILTERS) if (f.key !== skip && pick[f.key] && !f.get(j).includes(pick[f.key])) return false
         const text = [j.t, j.c, j.k, j.i, ...j.p, ...j.s, ...j.l, ...j.x].join(" ").toLowerCase()
         return words.every((w) => text.includes(w))
     }
     const matched = all.filter((j) => fits(j))
+    const accounts = all.filter((j) => j.n && !(live && (hoursLeft(j, now) ?? 1) <= 0) && !(hide && j.a.some((k) => BLOCKS.includes(k)))).length
     const visaPicked = !!pick.visa
     const blocked = matched.filter((j) => j.a.some((k) => BLOCKS.includes(k)))
     const list = hide && !visaPicked && !onlySaved ? matched.filter((j) => !blocked.includes(j)) : matched
     const active = Object.entries(pick).filter(([k, v]) => v && k !== "industry").length
-    const any = !!(q || level || active || pick.industry || onlySaved)
+    const any = !!(q || level || active || pick.industry || onlySaved || onlyAcct)
     const perIndustry: Record<string, number> = {}
     all.forEach((j) => {
         if (!fits(j, "industry") || (hide && !visaPicked && !onlySaved && j.a.some((k) => BLOCKS.includes(k)))) return
@@ -199,7 +203,7 @@ export default function JobBoard({
     })
     const industries = options.industry.map(([v]) => v).sort((a, b) => Number(a === NOT_SORTED) - Number(b === NOT_SORTED) || a.localeCompare(b))
 
-    const reset = () => { setQ(""); setLevel(""); setPick({}); setOnlySaved(false); setShown(pageSize) }
+    const reset = () => { setQ(""); setLevel(""); setPick({}); setOnlySaved(false); setOnlyAcct(false); setShown(pageSize) }
     const toggleSave = (u: string) => {
         const next = saved.includes(u) ? saved.filter((x) => x !== u) : [...saved, u]
         setSaved(next)
@@ -227,6 +231,7 @@ export default function JobBoard({
                     {LEVELS.map(([v, label]) => (
                         <button type="button" key={v} aria-pressed={level === v} onClick={() => { setLevel(v); setShown(pageSize) }}>{label}</button>
                     ))}
+                    {!!accounts && <button type="button" aria-pressed={onlyAcct} title="Jobs on a large company’s own career site" onClick={() => { setOnlyAcct(!onlyAcct); setShown(pageSize) }}>Account sites ({accounts})</button>}
                     <button type="button" className="star" aria-pressed={onlySaved} onClick={() => setOnlySaved(!onlySaved)}>Saved ({saved.length})</button>
                 </div>
                 {!!industries.length && (
@@ -269,6 +274,7 @@ export default function JobBoard({
                 <p>{dataUrl ? (when ? `Last checked ${when}` : "") : `Preview: real postings saved ${when}. Some may have closed.`}</p>
             </div>
 
+            {onlyAcct && <p className="acct">These open on the company’s own career site, which may ask you to make an account before you apply.</p>}
             {state === "error" && <p className="empty">The job list didn’t load. Refresh the page to try again.</p>}
             {state === "ok" && !list.length && (
                 <p className="empty">{onlySaved && !saved.length ? "No saved jobs yet. Press Save on any pass to keep it here." : "No jobs match this search. Remove a filter or try a broader word."}</p>
@@ -305,7 +311,7 @@ export default function JobBoard({
                                 <div className="acts">
                                     <a href={j.u} target="_blank" rel="noopener noreferrer" aria-label={`View posting: ${j.t} at ${j.c}`}>View job</a>
                                     <button type="button" aria-pressed={on} aria-label={`${on ? "Remove from saved" : "Save"}: ${j.t} at ${j.c}`} onClick={() => toggleSave(j.u)}>{on ? "Saved" : "Save"}</button>
-                                    <small>{j.n ? "Needs an account" : `via ${j.f || "company site"}`}</small>
+                                    <small>{ACCT[j.n] || `via ${j.f || "company site"}`}</small>
                                 </div>
                             </div>
                         </article>
@@ -336,6 +342,7 @@ const CSS = `
 .tdj .chips button:hover{border-color:var(--ink)}
 .tdj .chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .tdj .chips .star{margin-left:auto}
+.tdj .acct{margin:0 0 16px;font-size:15px;line-height:1.5}
 .tdj .inds p{font-size:14px;font-weight:600;margin:0 0 8px}
 .tdj .inds p small{font-size:14px;font-weight:400;margin-left:8px}
 .tdj .inds>div{display:flex;flex-wrap:wrap;gap:6px}
