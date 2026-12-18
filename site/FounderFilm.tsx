@@ -11,7 +11,7 @@ interface Props { video?: string; lines?: string[]; screens?: number; style?: Re
  * @framerSupportedLayoutWidth any-prefer-fixed
  * @framerSupportedLayoutHeight auto
  */
-export default function FounderFilm({ video = "https://azarkazar.github.io/mohamed-azar-portfolio/assets/video/hero.mp4", lines = ["Hi, I’m Azarudeen.", "I took this flight too.", "So I built the job board I was looking for."], screens = 2.4, style }: Props) {
+export default function FounderFilm({ video = "https://azarkazar.github.io/mohamed-azar-portfolio/assets/video/hero.mp4", lines = ["Hi, I’m Azarudeen.", "I flew from Chennai to New York to study.", "Then came the job search.", "So I built the job board I was looking for."], screens = 2.4, style }: Props) {
     const still = RenderTarget.current() === RenderTarget.canvas
     const root = React.useRef<HTMLDivElement>(null)
     const vid = React.useRef<HTMLVideoElement>(null)
@@ -83,6 +83,6 @@ const CSS = `
 
 addPropertyControls(FounderFilm, {
     video: { type: ControlType.String, title: "Video", defaultValue: "https://azarkazar.github.io/mohamed-azar-portfolio/assets/video/hero.mp4" },
-    lines: { type: ControlType.Array, title: "Lines", control: { type: ControlType.String }, defaultValue: ["Hi, I’m Azarudeen.", "I took this flight too.", "So I built the job board I was looking for."], maxCount: 5 },
+    lines: { type: ControlType.Array, title: "Lines", control: { type: ControlType.String }, defaultValue: ["Hi, I’m Azarudeen.", "I flew from Chennai to New York to study.", "Then came the job search.", "So I built the job board I was looking for."], maxCount: 5 },
     screens: { type: ControlType.Number, title: "Length", defaultValue: 2.4, min: 1, max: 5, step: 0.2 },
 })

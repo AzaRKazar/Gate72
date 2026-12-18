@@ -1,7 +1,7 @@
 import * as React from "react"
 import { addPropertyControls, ControlType } from "framer"
 
-/* The airport departures board at the top of Three Day Jobs. Shows live jobs from jobs.json. */
+/* The airport departures board at the top of Gate 72. Shows live jobs from jobs.json. */
 
 const W = { c: 14, t: 24, p: 13, h: 4 }
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -37,7 +37,7 @@ function choose(jobs: any[], now: number): Row[] {
         const c = tidy(j.c)
         if (c.length > W.c || !title || !place) continue
         used.add(j.c)
-        const row = { c, t: cut(title, W.t), p: cut(place, W.p), h: Math.max(1, Math.ceil(left)) + "H", u: j.u, label: `${j.t} at ${j.c}, ${Math.max(1, Math.ceil(left))} hours left` }
+        const row = { c, t: cut(title, W.t), p: cut(place, W.p), h: Math.max(1, Math.floor(72 - left)) + "H", u: j.u, label: `${j.t} at ${j.c}, posted ${Math.max(1, Math.floor(72 - left))} hours ago` }
         const early = j.lv === "early" || j.lv === "intern"
         ;(early && title.length <= W.t && place.length <= W.p ? fit : rest).push(row)
     }
@@ -119,7 +119,7 @@ export default function FlipBoard({ dataUrl = "", rows = 5, seconds = 8, board =
                     {pages > 1 && <button type="button" onClick={next}>Next jobs</button>}
                 </span>
             </div>
-            <div className="heads" aria-hidden="true"><span className="c">Company</span><span className="t">Role</span><span className="p">To</span><span className="h">Left</span></div>
+            <div className="heads" aria-hidden="true"><span className="c">Company</span><span className="t">Role</span><span className="p">To</span><span className="h">Age</span></div>
             {shown.map((x, r) => {
                 const inner = <>{cells(x.c, W.c, r, 0, "c")}{cells(x.t, W.t, r, 14, "t")}{cells(x.p, W.p, r, 38, "p")}{cells(x.h, W.h, r, 51, "h")}</>
                 return x.u ? <a className="r" key={r} href={x.u} target="_blank" rel="noopener noreferrer" aria-label={x.label}>{inner}</a> : <div className="r" key={r}>{inner}</div>

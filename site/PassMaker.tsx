@@ -39,7 +39,7 @@ export default function PassMaker({ dataUrl = "", siteUrl = "", blue = "#1D3FBF"
 
     const lv = LEVELS.find((l) => l[0] === level)!
     const site = siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")
-    const post = `I’m looking for ${lv[2]} in ${SAY[field] || field[0].toLowerCase() + field.slice(1)}.${skills.length ? ` I work with ${skills.length > 1 ? skills.slice(0, -1).join(", ") + " and " + skills[skills.length - 1] : skills[0]}.` : ""}\n\nI made this pass on Three Day Jobs, a free list of new US tech jobs for international students.${siteUrl ? "\n" + siteUrl : ""}`
+    const post = `I’m looking for ${lv[2]} in ${SAY[field] || field[0].toLowerCase() + field.slice(1)}.${skills.length ? ` I work with ${skills.length > 1 ? skills.slice(0, -1).join(", ") + " and " + skills[skills.length - 1] : skills[0]}.` : ""}\n\nI made this pass on Gate 72, a free list of US tech jobs for international students. Every job on it was posted in the last 72 hours.${siteUrl ? "\n" + siteUrl : ""}`
 
     const count = React.useMemo(() => jobs && jobs.filter((j) => j.k === field && j.lv === level && !(j.a || []).some((x: string) => ["citizen", "status", "clearance"].includes(x)) && Date.now() - Date.parse(j.at) < 72 * 36e5).length, [jobs, field, level])
 
@@ -53,7 +53,7 @@ export default function PassMaker({ dataUrl = "", siteUrl = "", blue = "#1D3FBF"
         g.fillStyle = blue; g.fillRect(0, 0, NW, NH)
         for (let x = -30, i = 0; x < NW; x += 52, i++) { g.fillStyle = i % 2 ? "#fff" : red; g.beginPath(); g.moveTo(x + 10, 0); g.lineTo(x + 42, 0); g.lineTo(x + 32, 18); g.lineTo(x, 18); g.fill() }
         g.textBaseline = "alphabetic"
-        g.fillStyle = "#fff"; g.font = D(38); g.fillText("Three Day Jobs", 60, 590)
+        g.fillStyle = "#fff"; g.font = D(38); g.fillText("Gate 72", 60, 590)
         if (site) { g.font = B(25, 400); g.textAlign = "right"; g.fillText(site, NW - 60, 588); g.textAlign = "left" }
         g.save()
         g.translate(NW / 2, 290); g.rotate(-0.026); g.translate(-NW / 2, -290)

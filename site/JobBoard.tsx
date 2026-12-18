@@ -2,7 +2,7 @@ import * as React from "react"
 import { addPropertyControls, ControlType } from "framer"
 
 /*
- * The job board for Three Day Jobs.
+ * The job board for Gate 72.
  * Paste the address of jobs.json into "Data URL" to show the full, hourly list.
  * While that box is empty it shows the small saved sample below.
  */
@@ -12,13 +12,13 @@ const SAMPLE: any[] = [] // the few saved example jobs are left out of this copy
 
 type Job = {
     t: string; c: string; u: string; i: string; k: string; lv: string; y: number | null
-    f: string; z: string; m: number | null; at: string; pay: string; read: boolean
+    f: string; z: string; m: number | null; at: string; pay: string; read: boolean; n: boolean
     p: string[]; s: string[]; w: string[]; a: string[]; l: string[]; x: string[]
 }
 
 const clean = (j: any): Job => ({
     t: j.t || "", c: j.c || "", u: j.u || "", i: j.i || "", k: j.k || "", lv: j.lv || "unknown",
-    y: typeof j.y === "number" ? j.y : null, f: j.f || "", z: (j.z || "").split(" (")[0],
+    n: !!j.n, y: typeof j.y === "number" ? j.y : null, f: j.f || "", z: (j.z || "").split(" (")[0],
     m: j.m || null, at: j.at || "", pay: j.pay || "", read: !!j.read,
     p: j.p || [], s: j.s || [], w: (j.w || []).filter((x: string) => x !== "Not stated"),
     a: j.a || [], l: j.l || [], x: j.x || [],
@@ -63,6 +63,7 @@ const FILTERS: { key: string; label: string; get: (j: Job) => string[] }[] = [
     { key: "work", label: "Work style", get: (j) => j.w },
     { key: "industry", label: "Industry", get: (j) => [j.i || NOT_SORTED] },
     { key: "size", label: "Company size", get: (j) => [j.z] },
+    { key: "acct", label: "To apply", get: (j) => [j.n ? "Needs an account" : "Not marked"] },
     { key: "via", label: "Job portal", get: (j) => [j.f] },
     { key: "visa", label: "Visa wording", get: (j) => visaKeys(j).map((k) => VISA[k] || k) },
     { key: "pay", label: "Top pay", get: (j) => [100, 125, 150, 200].filter((n) => (j.m || 0) >= n).map((n) => `$${n}K or more`) },
@@ -193,7 +194,7 @@ export default function JobBoard({
             <div className="desk">
                 <div className="row1">
                     <label className="search">
-                        <span>Where to?</span>
+                        <span>Search jobs</span>
                         <input type="search" value={q} placeholder="Role, company, skill or city"
                             onChange={(e) => { setQ(e.target.value); setShown(pageSize) }} />
                     </label>
@@ -221,7 +222,7 @@ export default function JobBoard({
                 )}
                 {more && (
                     <div className="grid" id={uid + "f"}>
-                        {FILTERS.filter((f) => f.key !== "industry").map((f) => (
+                        {FILTERS.filter((f) => f.key !== "industry" && (f.key !== "acct" || options.acct.length > 1)).map((f) => (
                             <label key={f.key}>
                                 <span>{f.label}</span>
                                 <select value={pick[f.key] || ""} onChange={(e) => { setPick({ ...pick, [f.key]: e.target.value }); setShown(pageSize) }}>
@@ -265,7 +266,7 @@ export default function JobBoard({
                                 <div className="top"><h3>{j.c}</h3><span>{j.k}</span></div>
                                 <p className="title">{j.t}</p>
                                 <dl>
-                                    <div className="wide"><dt>To</dt><dd>{place}</dd></div>
+                                    <div className="wide"><dt>Location</dt><dd>{place}</dd></div>
                                     <div><dt>Experience</dt><dd>{levelText(j)}</dd></div>
                                     <div><dt>{j.m ? "Pay up to" : "Work style"}</dt><dd>{j.m ? `$${j.m}K` : j.w.join(", ") || "Not stated"}</dd></div>
                                 </dl>
@@ -275,14 +276,15 @@ export default function JobBoard({
                             <div className="stub">
                                 <div className="left">
                                     {h === null ? <><b className="small">No date</b><span>on the posting</span></>
-                                        : h > 0 ? <><b>{Math.max(1, Math.ceil(h))}h</b><span>left of 72</span></>
+                                        : h > 0 ? <><b>{Math.max(1, Math.floor(72 - h))}h</b><span>since it was posted</span></>
                                         : <><b className="small">Over</b><span>3 days old</span></>}
                                     <i aria-hidden="true"><em style={{ width: `${h === null ? 0 : Math.min(100, Math.max(0, (h / 72) * 100))}%` }} /></i>
+                                    {h !== null && h > 0 && <span className="go">Leaves in {Math.max(1, Math.ceil(h))}h</span>}
                                 </div>
                                 <div className="acts">
                                     <a href={j.u} target="_blank" rel="noopener noreferrer" aria-label={`View posting: ${j.t} at ${j.c}`}>View job</a>
                                     <button type="button" aria-pressed={on} aria-label={`${on ? "Remove from saved" : "Save"}: ${j.t} at ${j.c}`} onClick={() => toggleSave(j.u)}>{on ? "Saved" : "Save"}</button>
-                                    <small>via {j.f || "company site"}</small>
+                                    <small>{j.n ? "Needs an account" : `via ${j.f || "company site"}`}</small>
                                 </div>
                             </div>
                         </article>
@@ -350,7 +352,7 @@ const CSS = `
 .tdj .stub:before{top:-11px}.tdj .stub:after{bottom:-11px}
 .tdj .left b{display:block;font-family:"Big Shoulders",sans-serif;font-weight:800;font-size:48px;line-height:.9;font-variant-numeric:tabular-nums}
 .tdj .left b.small{font-size:28px;line-height:1}
-.tdj .left span{font-size:14px}
+.tdj .left span{font-size:14px;line-height:1.25;display:block}.tdj .left .go{margin-top:7px;font-weight:600}
 .tdj .left i{display:block;height:6px;background:var(--sky);margin-top:10px;border-radius:3px;overflow:hidden}
 .tdj .left em{display:block;height:100%;background:var(--red)}
 .tdj .acts{display:grid;gap:8px}
