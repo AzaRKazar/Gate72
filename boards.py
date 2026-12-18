@@ -5,12 +5,13 @@ import json
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 BOARDS = Path(__file__).resolve().parent / "boards.csv"
-UA = {"User-Agent": "Mozilla/5.0 (Three Day Jobs; free student job list; github.com/AzaRKazar/three-day-jobs)"}
+UA = {"User-Agent": "Mozilla/5.0 (Gate 72; free student job list; github.com/AzaRKazar/three-day-jobs)"}
 
 STATES = ("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT "
           "NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC").split()
@@ -86,7 +87,7 @@ def fetch_greenhouse(slug):
 
 
 def fetch_ashby(slug):
-    d = get_json(f"https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true")
+    d = get_json(f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(slug)}?includeCompensation=true")
     out = []
     for j in d.get("jobs", []):
         if j.get("isListed") is False:
@@ -226,7 +227,7 @@ def load_companies(extra=True):
 
     def add(name, ats, slug):
         ats, slug = ats.strip().lower(), slug.strip()
-        if ats not in FETCHERS or not slug or re.search(r"[\s%]", slug) or (ats, slug.lower()) in seen:
+        if ats not in FETCHERS or not slug or re.search(r"%|[\s]", slug if ats != "ashby" else "") or (ats, slug.lower()) in seen:
             return
         if NOT_EMPLOYERS.search(name) or NOT_EMPLOYERS.search(slug):
             return

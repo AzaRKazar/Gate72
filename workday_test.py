@@ -1,27 +1,61 @@
-import csv, json, collections as C, random, time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import workday as w, build_jobs as b
-BUDGET = 20 * 60
-want = lambda t: bool(b.TECH.search(t) and not b.NOT_TECH.search(t))
-sites = [(r["Company"], r["Site"]) for r in csv.DictReader(open("workday.csv", encoding="utf-8"))]
-random.Random(7).shuffle(sites)  # a fair mix, in case the run stops early
-t0 = time.time(); res, err, per = [], C.Counter(), {}
-def one(s):
-    if time.time() - t0 > BUDGET:
-        raise w.Busy("out of time")
-    return w.fetch(s, want)
-with ThreadPoolExecutor(max_workers=4) as ex:
-    f = {ex.submit(one, s): (n, s) for n, s in sites}
-    for x in as_completed(f):
-        n, s = f[x]
+"""Test run: builds the list as usual, and notes what each large company's site answered. Nothing is published."""
+import collections, json, time, urllib.parse
+import big, build_jobs as b
+
+raw, per, real_get, real_fetch = {}, {}, big.get, big.fetch
+
+def get(url, accept="application/json", timeout=30):
+    p = urllib.parse.urlsplit(url)
+    key = ("oracle" if "oraclecloud" in p.netloc else p.netloc) + " " + p.path.split("/")[-1]
+    try:
+        text = real_get(url, accept, timeout)
+    except Exception as e:
+        raw.setdefault(key + " ERROR", [url, f"{type(e).__name__} {e}"])
+        raise
+    if key not in raw or len(raw[key][1]) < 900:
+        raw[key] = [url, text[:30000]]
+    return text
+
+def fetch(company, system, site, want, cutoff, known=()):
+    t = time.time()
+    try:
+        rows = real_fetch(company, system, site, want, cutoff, known)
+        per[f"{company} {site}"] = [len(rows), sum(1 for r in rows if r["desc"]), round(time.time() - t)]
+        return rows
+    except Exception as e:
+        per[f"{company} {site}"] = f"{type(e).__name__} {e} {getattr(e, 'code', '')}"
+        raise
+
+big.get, big.fetch = get, fetch
+t0 = time.time()
+b.main()
+jobs = json.load(open("jobs.json", encoding="utf-8"))
+print(round(time.time() - t0), "seconds;", len(jobs["jobs"]), "jobs;", sum(1 for j in jobs["jobs"] if j.get("g")), "from large companies")
+for k, v in sorted(per.items()):
+    print(k, v)
+print(collections.Counter(j["c"] for j in jobs["jobs"] if j.get("g")).most_common(40))
+json.dump(dict(per=per, raw=raw, secs=time.time() - t0, sent={k: p.sent for k, p in big.PACES.items()}, jobs=jobs), open("out.json", "w"), ensure_ascii=False)
+
+# Which Greenhouse board belongs to each of these companies? Follow one public link, then ask the board for its own name.
+import csv, re, urllib.request
+import boards as bd
+slugs = {}
+for r in csv.DictReader(open("slugs.csv", encoding="utf-8")):
+    found, end = [], ""
+    if r["Link"]:
         try:
-            rows = x.result()
+            with urllib.request.urlopen(urllib.request.Request(r["Link"], headers=bd.UA), timeout=20) as x:
+                end = x.geturl()
         except Exception as e:
-            why = str(e) if isinstance(e, (PermissionError, w.Busy)) else f"{type(e).__name__} {getattr(e, 'code', '')}"
-            err[why] += 1; per[s] = why; continue
-        per[s] = len(rows)
-        for j in rows:
-            res.append(dict(j, posted=j["posted"].isoformat(), company=n, site=s, desc=j["desc"][:6000]))
-info = dict(requests=w.PACE.sent, warnings=w.PACE.log, gap=w.PACE.gap)
-print(len(sites), "sites", len(res), "jobs", err, round(time.time() - t0), "s", info)
-json.dump(dict(per=per, err=err, secs=time.time() - t0, info=info, jobs=res), open("out.json", "w"), ensure_ascii=False)
+            end = f"{type(e).__name__} {getattr(e, 'url', '') or ''}"
+    m = re.search(r"greenhouse\.io/(?:embed/job_app\?for=)?([\w-]+)", end)
+    for s in dict.fromkeys(([m[1]] if m else []) + r["Guesses"].split(";")):
+        try:
+            found.append([s, bd.get_json(f"https://boards-api.greenhouse.io/v1/boards/{s}", retries=0).get("name")])
+        except Exception as e:
+            found.append([s, f"no ({getattr(e, 'code', type(e).__name__)})"])
+        time.sleep(0.3)
+    slugs[r["Company"]] = dict(end=end, found=found)
+    print(r["Company"], end[:100], found)
+o = json.load(open("out.json", encoding="utf-8")); o["slugs"] = slugs
+json.dump(o, open("out.json", "w", encoding="utf-8"), ensure_ascii=False)
