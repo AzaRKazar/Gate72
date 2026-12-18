@@ -35,10 +35,12 @@ flowchart LR
   C --> D[Website<br>built in Framer]
 ```
 
-1. A GitHub Action is set to run twice an hour. GitHub sometimes starts it late or skips one.
+1. A GitHub Action updates the list, waits 30 minutes, then starts the next update. If that chain stops, a timer at 7 and 37 minutes past the hour starts it again.
 2. `build_jobs.py` reads about 2,600 company boards on Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Recruitee, plus the career sites of about 115 large companies such as Amazon, Goldman Sachs and Dell. It follows each large site’s `robots.txt` and leaves out companies that ask it to slow down.
 3. It keeps tech roles in the US from the last 72 hours, then labels each one with fixed word rules. No AI model is used.
 4. The result replaces [`jobs.json`](https://raw.githubusercontent.com/AzaRKazar/three-day-jobs/data/jobs.json) on the `data` branch, and the website loads that file.
+
+If GitHub doesn’t answer, the website loads a copy of the same file from jsDelivr.
 
 There is no server and no database.
 
