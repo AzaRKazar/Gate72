@@ -1,4 +1,4 @@
-"""Reads the career sites of large companies: Amazon, Microsoft-style (Eightfold) sites and Oracle sites.
+"""Reads the career sites of large companies: Amazon, Eightfold sites and Oracle sites.
 
 These are the same public lists their own search pages show. Each site's robots.txt is checked first,
 requests are spaced out, and a company that refuses or asks to slow down is left alone for this run.
@@ -16,9 +16,9 @@ from pathlib import Path
 from boards import UA, parse_dt, strip_html
 
 LIST = Path(__file__).resolve().parent / "big.csv"
-NEEDS_ACCOUNT = {"Amazon", "Microsoft"}  # you have to sign in on their own site to apply
+NEEDS_ACCOUNT = {"Amazon"}  # you have to sign in on their own site to apply
 MAX_PAGES, MAX_DETAILS = 25, 40
-LONGEST = 100  # seconds spent opening postings at one company; the rest wait for the next run
+LONGEST = 240  # seconds spent opening postings at one company; the rest wait for the next run
 ONE_DAY = timedelta(days=1)
 
 
@@ -42,13 +42,14 @@ class Pace:
 
 
 PACES = {"oracle": Pace(0.34)}  # every Oracle site sits on the same service, so they share one limit
+SLOW = {"apply.careers.microsoft.com": 10.0, "qualcomm.eightfold.ai": 10.0}  # these asked for a slower pace, in seconds
 LOCK = threading.Lock()
 
 
 def pace_for(host):
     key = "oracle" if host.endswith("oraclecloud.com") else host
     with LOCK:
-        return PACES.setdefault(key, Pace(1.0))
+        return PACES.setdefault(key, Pace(SLOW.get(key, 1.0)))
 
 
 def get(url, accept="application/json", timeout=20):
@@ -149,7 +150,7 @@ def amazon(_, want, cutoff, known):
     return out
 
 
-# ---- Microsoft and other Eightfold career sites ----------------------------
+# ---- Eightfold career sites ------------------------------------------------
 def longest_text(x, best=""):
     """The job description, wherever the site keeps it."""
     if isinstance(x, dict):
