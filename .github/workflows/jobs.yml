@@ -1,27 +1,38 @@
 name: Update the job list
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "7,37 * * * *" # only a safety net: starts the timer again if it ever stops
   workflow_dispatch:
   push:
     branches: [main]
 permissions:
   contents: write
-concurrency:
-  group: jobs
-  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: jobs
+      cancel-in-progress: false
     steps:
+      - name: Is the list still fresh?
+        id: age
+        if: github.event_name == 'schedule'
+        run: |
+          at=$(curl -sf --max-time 20 "https://raw.githubusercontent.com/${{ github.repository }}/data/jobs.json" | jq -r .updated || true)
+          then=$(date -u -d "${at:-2000-01-01}" +%s || echo 0)
+          if [ $(( $(date -u +%s) - then )) -lt 1200 ]; then echo "skip=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.age.outputs.skip != 'yes'
       - uses: actions/setup-python@v5
+        if: steps.age.outputs.skip != 'yes'
         with:
           python-version: "3.12"
       - name: Read the company job boards
+        if: steps.age.outputs.skip != 'yes'
         run: python build_jobs.py
       - name: Publish jobs.json on the data branch
+        if: steps.age.outputs.skip != 'yes'
         run: |
           mkdir out && cp jobs.json out/ && cd out
           git init -q -b data
@@ -30,3 +41,26 @@ jobs:
           git add jobs.json
           git commit -q -m "Job list $(date -u +%FT%H:%MZ)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+      - name: Refresh the backup copy
+        if: steps.age.outputs.skip != 'yes'
+        run: curl -sf --max-time 30 -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@data/jobs.json" || echo "The backup copy will catch up later"
+
+  # Waits 30 minutes (the timer is set on the "half-hour" environment, so no computer sits idle), then starts the next update.
+  next:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: half-hour
+      deployment: false
+    concurrency:
+      group: timer
+      cancel-in-progress: true
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run jobs.yml --ref main --repo "${{ github.repository }}"
