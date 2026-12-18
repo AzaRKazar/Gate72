@@ -10,7 +10,6 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19,6 +18,7 @@ from boards import UA, parse_dt, strip_html
 LIST = Path(__file__).resolve().parent / "big.csv"
 NEEDS_ACCOUNT = {"Amazon", "Microsoft"}  # you have to sign in on their own site to apply
 MAX_PAGES, MAX_DETAILS = 25, 40
+LONGEST = 100  # seconds spent opening postings at one company; the rest wait for the next run
 ONE_DAY = timedelta(days=1)
 
 
@@ -51,7 +51,7 @@ def pace_for(host):
         return PACES.setdefault(key, Pace(1.0))
 
 
-def get(url, accept="application/json", timeout=30):
+def get(url, accept="application/json", timeout=20):
     pace = pace_for(urllib.parse.urlsplit(url).hostname)
     for attempt in range(2):
         pace.wait()
@@ -69,6 +69,33 @@ def get(url, accept="application/json", timeout=30):
                 raise
 
 
+def allowed(text, path):
+    """Applies robots.txt the standard way (RFC 9309): the longest rule that matches the path wins."""
+    groups, agents, in_rules = [], [], False
+    for line in text.splitlines():
+        key, _, value = line.split("#")[0].partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if key == "user-agent":
+            if in_rules or not agents:
+                agents, in_rules = [], False
+                groups.append((agents, []))
+            agents.append(value.lower())
+        elif key in ("allow", "disallow") and groups:
+            in_rules = True
+            if value:
+                groups[-1][1].append((value, key == "allow"))
+    best = (-1, True)
+    for names, rules in groups:
+        if "*" not in names:
+            continue
+        for rule, ok in rules:
+            pattern = re.escape(rule).replace(r"\*", ".*")
+            pattern = pattern[:-2] + "$" if pattern.endswith(r"\$") else pattern
+            if re.match(pattern, path):
+                best = max(best, (len(rule), ok))
+    return best[1]
+
+
 def rules_allow(url):
     """Raises Refused when robots.txt asks crawlers to stay out, or when it can't be read."""
     p = urllib.parse.urlsplit(url)
@@ -82,9 +109,7 @@ def rules_allow(url):
         raise Refused(f"rules not readable: {type(e).__name__} {getattr(e, 'code', '')}") from e
     if re.match(r"\s*(<!doctype|<html)", text, re.I):
         raise Refused("rules not readable: a web page came back")
-    rp = urllib.robotparser.RobotFileParser()
-    rp.parse(text.splitlines())
-    if not rp.can_fetch("*", url):
+    if not allowed(text, p.path or "/"):
         raise Refused("asks crawlers to stay out")
 
 
@@ -143,7 +168,7 @@ def pcsx(site, want, cutoff, known):
     host, domain = site.split("|")
     base, out, left = f"https://{host}", [], MAX_DETAILS
     rules_allow(base + "/api/pcsx/search")
-    seen, start = set(), 0
+    seen, start, began = set(), 0, time.time()
     for _ in range(MAX_PAGES):
         q = urllib.parse.urlencode(dict(domain=domain, query="", location="United States", start=start, sort_by="timestamp"))
         rows = (json.loads(get(f"{base}/api/pcsx/search?{q}")).get("data") or {}).get("positions") or []
@@ -162,7 +187,7 @@ def pcsx(site, want, cutoff, known):
             if "remote" in str(j.get("workLocationOption") or "").lower():
                 loc += " (Remote)"
             row = dict(title=j["name"], location=loc, posted=t, link=link, pay="", desc="")
-            if link not in known and left > 0:
+            if link not in known and left > 0 and time.time() - began < LONGEST:
                 left -= 1
                 try:
                     q = urllib.parse.urlencode(dict(position_id=j.get("id"), domain=domain, hl="en"))
@@ -183,6 +208,7 @@ def oracle(site, want, cutoff, known):
     host, number = site.split("|")
     api, out, left = f"https://{host}/hcmRestApi/resources/latest/", [], 15
     rules_allow(api + "recruitingCEJobRequisitions")
+    began = time.time()
     for page in range(6):
         d = json.loads(get(f"{api}recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
                            f"&finder=findReqs;siteNumber={number},limit=50,offset={page * 50},sortBy=POSTING_DATES_DESC"))
@@ -201,7 +227,7 @@ def oracle(site, want, cutoff, known):
                 continue
             link = f"https://{host}/hcmUI/CandidateExperience/en/sites/{number}/job/{j.get('Id')}"
             row = dict(title=j["Title"], location=" / ".join(here), posted=t, link=link, pay="", desc="")
-            if link not in known and left > 0:
+            if link not in known and left > 0 and time.time() - began < LONGEST:
                 left -= 1
                 try:
                     x = json.loads(get(f"{api}recruitingCEJobRequisitionDetails?expand=all&onlyData=true"
