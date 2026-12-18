@@ -36,7 +36,7 @@ flowchart LR
 ```
 
 1. A GitHub Action updates the list, waits 30 minutes, then starts the next update. If that chain stops, a timer at 7 and 37 minutes past the hour starts it again.
-2. `build_jobs.py` reads about 2,600 company boards on Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Recruitee, plus the career sites of about 115 large companies such as Amazon, Goldman Sachs and Dell. It follows each large site’s `robots.txt` and leaves out companies that ask it to slow down.
+2. `build_jobs.py` reads about 2,600 company boards on Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Recruitee, plus the career sites of about 115 large companies such as Amazon, Google, Goldman Sachs and Dell. Jobs from those sites are marked because applying there may need an account. It follows each large site’s `robots.txt` and leaves out companies that ask it to slow down.
 3. It keeps tech roles in the US from the last 72 hours, then labels each one with fixed word rules. No AI model is used.
 4. The result replaces [`jobs.json`](https://raw.githubusercontent.com/AzaRKazar/three-day-jobs/data/jobs.json) on the `data` branch, and the website loads that file.
 
