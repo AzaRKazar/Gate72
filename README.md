@@ -6,7 +6,17 @@
 
 [![The Gate 72 home page: the headline "New tech jobs. Visa rules first." above an airport departures board of jobs](docs/home.png)](https://gate72.framer.website)
 
+## See how it works
+
+[![A 29-second demo: a job posting that ends with "US citizens only", then a search on Gate 72, the visa stamp and the age of a job, and the company's own site](docs/demo.gif)](docs/demo.mp4)
+
+[Watch it with sound](docs/demo.mp4) (29 seconds). The first posting and the company form are drawn examples. The jobs were on the site on December 18, 2026.
+
 ## Why it exists
+
+| You vs. the job market | You were never alone | Gate 72 |
+| --- | --- | --- |
+| ![One torn boarding pass facing a crowd of "US citizens only" stamps](docs/you-vs-the-job-market.jpg) | ![Boarding passes from Chennai, Lagos, Hanoi, Dhaka, São Paulo and Kathmandu arriving beside one that says You](docs/you-were-never-alone.jpg) | ![A Gate 72 job card with a "Mentions sponsorship" stamp](docs/gate-72.jpg) |
 
 International students can lose hours on jobs they can't take. The visa rule may sit near the end of a long posting, and the posting may be weeks old by the time you find it.
 
