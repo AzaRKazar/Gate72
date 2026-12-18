@@ -14,10 +14,19 @@ const cut = (s: string, n: number) => {
     const x = s.slice(0, n + 1)
     return x.slice(0, Math.max(x.lastIndexOf(" "), 0) || n).replace(/[ ,&/-]+$/, "")
 }
+/* One download for the whole page. If GitHub doesn't answer, the same file comes from jsDelivr, a free copy service. */
+const get = (url: string): Promise<any> => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 12000)
+    return fetch(url, { signal: c.signal }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).finally(() => clearTimeout(t))
+}
 const load = (url: string): Promise<any> => {
     const w = window as any
     w.__tdjData = w.__tdjData || {}
-    w.__tdjData[url] = w.__tdjData[url] || fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+    if (!w.__tdjData[url]) {
+        const m = url.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/)
+        w.__tdjData[url] = get(url).catch((e) => { if (!m) throw e; return get(`https://cdn.jsdelivr.net/gh/${m[1]}@${m[2]}/${m[3]}`) })
+        w.__tdjData[url].catch(() => { delete w.__tdjData[url] })
+    }
     return w.__tdjData[url]
 }
 

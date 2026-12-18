@@ -49,6 +49,22 @@ const levelText = (j: Job) =>
         : j.y === 0 ? "None asked" : j.y ? `${j.y}+ ${j.y === 1 ? "year" : "years"}`
         : j.lv === "early" ? "New graduate" : j.lv === "mid" ? "Senior role" : "Not stated"
 
+/* One download for the whole page. If GitHub doesn't answer, the same file comes from jsDelivr, a free copy service. */
+const get = (url: string): Promise<any> => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 12000)
+    return fetch(url, { signal: c.signal }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).finally(() => clearTimeout(t))
+}
+const load = (url: string): Promise<any> => {
+    const w = window as any
+    w.__tdjData = w.__tdjData || {}
+    if (!w.__tdjData[url]) {
+        const m = url.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/)
+        w.__tdjData[url] = get(url).catch((e) => { if (!m) throw e; return get(`https://cdn.jsdelivr.net/gh/${m[1]}@${m[2]}/${m[3]}`) })
+        w.__tdjData[url].catch(() => { delete w.__tdjData[url] })
+    }
+    return w.__tdjData[url]
+}
+
 /* Some companies give only the day, which we store as midnight. Those cards count days, not hours. */
 const daysOld = (at: string, now: number) => {
     if (!/T00:00Z$/.test(at || "")) return null
@@ -115,8 +131,7 @@ export default function JobBoard({
         if (!dataUrl) { setLive(null); setState("ok"); return }
         let stop = false
         setState("loading")
-        fetch(dataUrl)
-            .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+        load(dataUrl)
             .then((d) => {
                 if (stop) return
                 setLive({ jobs: (d.jobs || []).map(clean), updated: d.updated || "" })
